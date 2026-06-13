@@ -7,6 +7,8 @@ Based on `bytebites_spec.md` and the following decisions:
 - **PurchaseLog** is a multi-item transaction that computes total cost.
 - Classes reference each other **by object reference** (not raw identifiers).
 - `quantityAvailable` placed on `FoodItem` so stock travels with the item.
+- **`PurchaseLog` records which `Customer` placed it** — bidirectional association between `Customer` and `PurchaseLog`.
+- **`popularityRating` is a derived attribute** (computed from purchases, not stored directly).
 
 ## ASCII Class Diagram
 
@@ -17,14 +19,14 @@ Based on `bytebites_spec.md` and the following decisions:
 │ - itemId: int                        │
 │ - name: String                       │
 │ - category: String                   │
-│ - popularityRating: double           │
+│ - /popularityRating: double          │
 │ - price: double                      │
 │ - quantityAvailable: int             │
 ├─────────────────────────────────────┤
 │ + getItemId(): int                   │
 │ + getName(): String                  │
 │ + getCategory(): String              │
-│ + getPopularityRating(): double      │
+│ + computePopularityRating(): double  │
 │ + getPrice(): double                 │
 │ + getQuantityAvailable(): int        │
 └─────────────────────────────────────┘
@@ -50,10 +52,14 @@ Based on `bytebites_spec.md` and the following decisions:
 │ - firstName: String                  │
 │ - lastName: String                   │
 │ - email: String                      │
+│ - purchaseHistory: List<PurchaseLog> │
 ├─────────────────────────────────────┤
 │ + getFirstName(): String             │
 │ + getLastName(): String              │
 │ + getEmail(): String                 │
+│ + getPurchaseHistory():              │
+│       List<PurchaseLog>              │
+│ + verifyUser(): Boolean              │
 └─────────────────────────────────────┘
 
 
@@ -75,8 +81,9 @@ Based on `bytebites_spec.md` and the following decisions:
 
 ```
 FoodInventory  ◇──────► FoodItem      1 inventory aggregates 0..* items
-PurchaseLog    ────────► Customer      1 log references 1 customer
-PurchaseLog    ◇──────► FoodItem       1 log references 1..* items (the cart)
+Customer       ◇──────► PurchaseLog   1 customer aggregates 0..* logs (purchaseHistory)
+PurchaseLog    ────────► Customer      1 log references back to 1 customer (placedBy) — bidirectional
+PurchaseLog    ◇──────► FoodItem      1 log aggregates 1..* items (the cart)
 ```
 
 ## Notes
@@ -85,3 +92,7 @@ PurchaseLog    ◇──────► FoodItem       1 log references 1..* ite
   `price` must live on `FoodItem`.
 - Customer email is reachable via `purchaseLog.getCustomer().getEmail()` rather
   than a denormalized field on `PurchaseLog`.
+- `Customer` and `PurchaseLog` are bidirectionally associated: `Customer` holds
+  `purchaseHistory: List<PurchaseLog>`, and `PurchaseLog` holds `customer: Customer`.
+- `popularityRating` is a derived attribute (`/` prefix) on `FoodItem` — computed
+  from purchase data via `computePopularityRating()`, not stored directly.
